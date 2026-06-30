@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Kanban - Pengurusan Servis Automotif</title>
+    <style>
+        :root {
+            /* Tema Warna Rasmi BPLTV / TVET */
+            --bpltv-blue: #0033a0;
+            --bpltv-light-blue: #005bbb;
+            --white: #ffffff;
+            --bg-gray: #f4f6f9;
+            --border-color: #e0e4e8;
+            --text-dark: #2c3e50;
+            --danger: #dc3545;
+            --success: #28a745;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-gray);
+            margin: 0;
+            padding: 0;
+            color: var(--text-dark);
+        }
+
+        header {
+            background-color: var(--bpltv-blue);
+            color: var(--white);
+            padding: 20px 30px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 22px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .subtitle {
+            font-size: 14px;
+            color: #d1e0ff;
+        }
+
+        .kanban-board {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            padding: 30px;
+            overflow-x: auto;
+            align-items: flex-start;
+        }
+
+        .kanban-column {
+            background-color: var(--white);
+            border-top: 5px solid var(--bpltv-light-blue);
+            border-radius: 8px;
+            width: 320px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .column-header {
+            padding: 15px 20px;
+            border-bottom: 2px solid var(--bg-gray);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 600;
+            font-size: 16px;
+        }
+
+        .task-count {
+            background-color: var(--bg-gray);
+            color: var(--text-dark);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: bold;
+        }
+
+        .column-content {
+            padding: 15px;
+            min-height: 400px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            transition: background-color 0.2s ease;
+        }
+
+        .column-content.drag-over {
+            background-color: #eef2f7;
+        }
+
+        .kanban-card {
+            background-color: var(--white);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 15px;
+            cursor: grab;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+            transition: transform 0.2s, box-shadow 0.2s;
+            border-left: 4px solid var(--bpltv-light-blue);
+        }
+
+        .kanban-card:active {
+            cursor: grabbing;
+        }
+
+        .kanban-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.08);
+        }
+
+        .card-title {
+            font-weight: 600;
+            margin-bottom: 10px;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+
+        .card-tag {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        /* Klasifikasi Tag */
+        .tag-ev { background-color: #d1ecf1; color: #0c5460; }
+        .tag-hev { background-color: #d4edda; color: #155724; }
+        .tag-mekanikal { background-color: #f8d7da; color: #721c24; }
+        .tag-servis { background-color: #e2e3e5; color: #383d41; }
+
+        .card-footer {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            color: #888;
+            border-top: 1px dashed var(--border-color);
+            padding-top: 10px;
+            margin-top: 5px;
+        }
+
+        .alert-box {
+            position: fixed;
+            top: 25px;
+            right: 30px;
+            background-color: var(--danger);
+            color: var(--white);
+            padding: 15px 25px;
+            border-radius: 6px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            display: none;
+            z-index: 1000;
+            font-weight: bold;
+            font-size: 14px;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div>
+            <h1>Sistem Kanban Pengurusan Servis</h1>
+            <div class="subtitle">Unit Automotif KV Miri</div>
+        </div>
+        <div>
+            <button onclick="resetBoard()" style="background:transparent; border:1px solid #fff; color:#fff; padding:8px 15px; border-radius:4px; cursor:pointer;">Reset Sistem</button>
+        </div>
+    </header>
+
+    <div class="alert-box" id="alert-box">Amaran Sistem</div>
+
+    <div class="kanban-board">
+        <div class="kanban-column">
+            <div class="column-header">
+                <span>Tugasan Baharu</span>
+                <span class="task-count" id="count-todo">0</span>
+            </div>
+            <div class="column-content" id="col-todo" data-status="todo"></div>
+        </div>
+
+        <div class="kanban-column" style="border-top-color: #ffc107;">
+            <div class="column-header">
+                <span>Sedang Diservis [Maks: 2]</span>
+                <span class="task-count" id="count-in-progress" style="background-color: #fff3cd; color: #856404;">0</span>
+            </div>
+            <div class="column-content" id="col-in-progress" data-status="inProgress"></div>
+        </div>
+
+        <div class="kanban-column" style="border-top-color: #17a2b8;">
+            <div class="column-header">
+                <span>Pemeriksaan Kualiti SOP</span>
+                <span class="task-count" id="count-qc">0</span>
+            </div>
+            <div class="column-content" id="col-qc" data-status="qc"></div>
+        </div>
+
+        <div class="kanban-column" style="border-top-color: var(--success);">
+            <div class="column-header">
+                <span>Selesai</span>
+                <span class="task-count" id="count-done">0</span>
+            </div>
+            <div class="column-content" id="col-done" data-status="done"></div>
+        </div>
+    </div>
+
+    <script>
+        // Data Awal (Pre-populated)
+        const defaultTasks = [
+            { id: 'TUG-001', title: 'Diagnostik Sel Bateri Voltan Tinggi & Pengurusan Termal', tag: 'EV (Proton e.MAS 5)', tagClass: 'tag-ev', status: 'todo' },
+            { id: 'TUG-002', title: 'Semakan Sistem IMA (Integrated Motor Assist)', tag: 'HEV (Honda Insight)', tagClass: 'tag-hev', status: 'todo' },
+            { id: 'TUG-003', title: 'Overhaul Komponen Enjin (SOP Pemasangan)', tag: 'Mekanikal', tagClass: 'tag-mekanikal', status: 'todo' },
+            { id: 'TUG-004', title: 'Penyelenggaraan Berkala 10,000km & Penukaran Bendalir', tag: 'Servis', tagClass: 'tag-servis', status: 'todo' },
+            { id: 'TUG-005', title: 'Penentukuran (Calibration) Sistem Elektronik', tag: 'EV (Proton e.MAS 5)', tagClass: 'tag-ev', status: 'todo' }
+        ];
+
+        // Memuatkan data dari LocalStorage atau guna data asal
+        let tasks = JSON.parse(localStorage.getItem('kvKanbanData')) || defaultTasks;
+
+        const columns = {
+            todo: document.getElementById('col-todo'),
+            inProgress: document.getElementById('col-in-progress'),
+            qc: document.getElementById('col-qc'),
+            done: document.getElementById('col-done')
+        };
+
+        const counts = {
+            todo: document.getElementById('count-todo'),
+            inProgress: document.getElementById('count-in-progress'),
+            qc: document.getElementById('count-qc'),
+            done: document.getElementById('count-done')
+        };
+
+        // Fungsi Render Papan Kanban
+        function renderBoard() {
+            // Kosongkan lajur
+            Object.values(columns).forEach(col => col.innerHTML = '');
+            const taskCounts = { todo: 0, inProgress: 0, qc: 0, done: 0 };
+
+            // Bina semula kad
+            tasks.forEach(task => {
+                taskCounts[task.status]++;
+                
+                const card = document.createElement('div');
+                card.className = 'kanban-card';
+                card.draggable = true;
+                card.dataset.id = task.id;
+
+                const date = new Date().toLocaleDateString('ms-MY');
+
+                card.innerHTML = `
+                    <div class="card-tag ${task.tagClass}">${task.tag}</div>
+                    <div class="card-title">${task.title}</div>
+                    <div class="card-footer">
+                        <span>${task.id}</span>
+                        <span>Dikemas kini: ${date}</span>
+                    </div>
+                `;
+
+                // Event Listeners untuk kad (Drag Start)
+                card.addEventListener('dragstart', (e) => {
+                    e.dataTransfer.setData('text/plain', e.target.dataset.id);
+                    setTimeout(() => e.target.style.opacity = '0.5', 0);
+                });
+
+                card.addEventListener('dragend', (e) => {
+                    e.target.style.opacity = '1';
+                });
+
+                columns[task.status].appendChild(card);
+            });
+
+            // Kemas kini jumlah angka (counter)
+            Object.keys(counts).forEach(key => {
+                counts[key].textContent = taskCounts[key];
+            });
+
+            // Simpan state semasa ke LocalStorage
+            localStorage.setItem('kvKanbanData', JSON.stringify(tasks));
+        }
+
+        // Pengurusan Drag and Drop untuk setiap lajur
+        Object.values(columns).forEach(col => {
+            col.addEventListener('dragover', e => {
+                e.preventDefault();
+                col.classList.add('drag-over');
+            });
+
+            col.addEventListener('dragleave', e => {
+                col.classList.remove('drag-over');
+            });
+
+            col.addEventListener('drop', e => {
+                e.preventDefault();
+                col.classList.remove('drag-over');
+                
+                const taskId = e.dataTransfer.getData('text/plain');
+                const taskIndex = tasks.findIndex(t => t.id === taskId);
+                const targetStatus = col.dataset.status;
+                
+                if (taskIndex > -1) {
+                    const currentStatus = tasks[taskIndex].status;
+                    
+                    // PERATURAN OPERASI: Had Maksimum WIP untuk "Sedang Diservis"
+                    if (targetStatus === 'inProgress' && currentStatus !== 'inProgress') {
+                        const inProgressCount = tasks.filter(t => t.status === 'inProgress').length;
+                        if (inProgressCount >= 2) {
+                            showAlert('HAD WIP DICAPAI: Hanya 2 kenderaan dibenarkan di petak servis secara serentak mengikut SOP.');
+                            return; // Sekat pergerakan
+                        }
+                    }
+                    
+                    // Kemas kini status dan render semula
+                    tasks[taskIndex].status = targetStatus;
+                    renderBoard();
+                }
+            });
+        });
+
+        // Fungsi Papar Amaran Visual
+        function showAlert(message) {
+            const alertBox = document.getElementById('alert-box');
+            alertBox.textContent = message;
+            alertBox.style.display = 'block';
+            setTimeout(() => {
+                alertBox.style.display = 'none';
+            }, 3500);
+        }
+
+        // Fungsi untuk reset papan kepada keadaan asal (Untuk tujuan demonstrasi)
+        function resetBoard() {
+            if(confirm("Adakah anda pasti mahu set semula papan kanban ini?")){
+                localStorage.removeItem('kvKanbanData');
+                tasks = JSON.parse(JSON.stringify(defaultTasks));
+                renderBoard();
+            }
+        }
+
+        // Inisialisasi Papan Semasa Muat Turun
+        document.addEventListener('DOMContentLoaded', renderBoard);
+    </script>
+</body>
+</html>
